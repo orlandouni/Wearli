@@ -1,0 +1,40 @@
+# --- Node / Next.js (web/) ---
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-error.log*
+.vercel
+
+# --- Python / FastAPI (api/) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- IA: datasets y modelos pesados ---
+data/
+models/
+*.pt
+*.pth
+*.onnx
+.ipynb_checkpoints/
+
+# --- Secretos (claves de Supabase, JWT) ---
+.env
+.env.*
+!.env.example
+
+# --- Sistema / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
