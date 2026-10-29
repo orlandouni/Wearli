@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
+import auth
 from database import engine
 
-app = FastAPI()
+app = FastAPI(title="Wearli API")
+app.include_router(auth.router)
 
 
 @app.get("/salud")
