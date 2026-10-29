@@ -80,3 +80,18 @@ export type Outfit = {
   creado_en: string;
   prendas: Prenda[];
 };
+
+export type Uso = {
+  id: string;
+  fecha: string; // "2026-10-29"
+  outfit_id: string | null;
+  nota: string | null;
+  valoracion: number | null;
+};
+
+export type Historial = {
+  total: number;
+  ultima_vez: string | null;
+  dias: { fecha: string; veces: number }[];
+  recientes: Uso[];
+};

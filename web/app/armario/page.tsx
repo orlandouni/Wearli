@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import DetalleUso from "@/components/DetalleUso";
 import FormularioPrenda from "@/components/FormularioPrenda";
 import Navegacion from "@/components/Navegacion";
 import { api, API_URL, cerrarSesion, ErrorApi, obtenerToken, type Prenda } from "@/lib/api";
@@ -13,6 +14,7 @@ export default function PaginaArmario() {
   const [clima, setClima] = useState("");
   const [ocasion, setOcasion] = useState("");
   const [cargando, setCargando] = useState(true);
+  const [detalle, setDetalle] = useState<Prenda | null>(null);
 
   // Se ejecuta al abrir la página y cada vez que cambia un filtro.
   useEffect(() => {
@@ -64,8 +66,10 @@ export default function PaginaArmario() {
               <ul className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {prendas.map((p) => (
                   <li key={p.id} className="bg-white rounded-2xl shadow overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`${API_URL}${p.foto_url}`} alt={p.nombre ?? p.categoria} className="w-full aspect-square object-contain bg-neutral-100 mix-blend-multiply" />
+                    <button onClick={() => setDetalle(p)} className="block w-full" title="Ver cuándo te la pusiste">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`${API_URL}${p.foto_url}`} alt={p.nombre ?? p.categoria} className="w-full aspect-square object-contain bg-neutral-100 mix-blend-multiply" />
+                    </button>
                     <div className="p-3 space-y-1">
                       <p className="font-medium capitalize">{p.nombre ?? p.categoria}</p>
                       <p className="text-xs text-neutral-600">
@@ -80,6 +84,13 @@ export default function PaginaArmario() {
           </section>
         </div>
       </div>
+
+      {detalle && (
+        <DetalleUso tipo="prenda" id={detalle.id} titulo={detalle.nombre ?? detalle.categoria} alCerrar={() => setDetalle(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${API_URL}${detalle.foto_url}`} alt={detalle.categoria} className="w-28 h-28 object-contain mix-blend-multiply" />
+        </DetalleUso>
+      )}
     </main>
   );
 }

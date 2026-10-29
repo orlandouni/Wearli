@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import DetalleUso from "@/components/DetalleUso";
 import Navegacion from "@/components/Navegacion";
 import VistaOutfit from "@/components/VistaOutfit";
 import { api, API_URL, cerrarSesion, ErrorApi, obtenerToken, type Outfit, type Prenda } from "@/lib/api";
@@ -14,6 +15,7 @@ export default function PaginaOutfits() {
   const [elegidas, setElegidas] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [detalle, setDetalle] = useState<Outfit | null>(null);
 
   useEffect(() => {
     if (!obtenerToken()) {
@@ -137,9 +139,13 @@ export default function PaginaOutfits() {
             <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {outfits.map((o) => (
                 <li key={o.id} className="bg-white rounded-2xl shadow p-3 space-y-2">
-                  <div className="flex justify-center rounded-xl bg-neutral-100 py-3">
+                  <button
+                    onClick={() => setDetalle(o)}
+                    className="w-full flex justify-center rounded-xl bg-neutral-100 py-3"
+                    title="Ver cuándo te lo pusiste"
+                  >
                     <VistaOutfit prendas={o.prendas} pequeno />
-                  </div>
+                  </button>
                   <p className="font-medium">{o.nombre ?? "Sin nombre"}</p>
                   <p className="text-xs text-neutral-600">{[...o.climas, ...o.ocasiones].join(" · ")}</p>
                   <button onClick={() => borrar(o.id)} className="text-xs text-red-600">Borrar</button>
@@ -149,6 +155,12 @@ export default function PaginaOutfits() {
           )}
         </section>
       </div>
+
+      {detalle && (
+        <DetalleUso tipo="outfit" id={detalle.id} titulo={detalle.nombre ?? "Outfit"} alCerrar={() => setDetalle(null)}>
+          <VistaOutfit prendas={detalle.prendas} pequeno />
+        </DetalleUso>
+      )}
     </main>
   );
 }
