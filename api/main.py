@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from fastapi.middleware.cors import CORSMiddleware
 
 import almacenamiento
 import auth
@@ -14,6 +15,13 @@ app.include_router(prendas.router)
 almacenamiento.CARPETA_MEDIA.mkdir(exist_ok=True)
 app.mount(almacenamiento.URL_MEDIA, StaticFiles(directory=almacenamiento.CARPETA_MEDIA), name="media")
 
+# Permite que la web de Next.js (otro "origen": otro puerto) llame a esta API desde el navegador.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/salud")
 def salud():
