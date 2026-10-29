@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import FormularioPrenda from "@/components/FormularioPrenda";
+import Navegacion from "@/components/Navegacion";
 import { api, API_URL, cerrarSesion, ErrorApi, obtenerToken, type Prenda } from "@/lib/api";
 import { CLIMAS, OCASIONES } from "@/lib/opciones";
 
@@ -41,18 +42,10 @@ export default function PaginaArmario() {
     setPrendas((actuales) => actuales.filter((p) => p.id !== id));
   }
 
-  function salir() {
-    cerrarSesion();
-    router.replace("/login");
-  }
-
   return (
-    <main className="min-h-screen bg-neutral-50 p-4">
+    <main className="min-h-screen p-4">
       <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Mi armario</h1>
-          <button onClick={salir} className="text-sm underline">Cerrar sesión</button>
-        </header>
+        <Navegacion />
 
         <div className="grid md:grid-cols-[320px_1fr] gap-6 items-start">
           <FormularioPrenda alCrear={(p) => setPrendas((actuales) => [p, ...actuales])} />
@@ -64,18 +57,18 @@ export default function PaginaArmario() {
             </div>
 
             {cargando ? (
-              <p className="text-neutral-500">Cargando...</p>
+              <p className="text-neutral-600">Cargando...</p>
             ) : prendas.length === 0 ? (
-              <p className="text-neutral-500">No hay prendas todavía. Sube la primera.</p>
+              <p className="text-neutral-600">No hay prendas todavía. Sube la primera.</p>
             ) : (
               <ul className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {prendas.map((p) => (
                   <li key={p.id} className="bg-white rounded-2xl shadow overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`${API_URL}${p.foto_url}`} alt={p.nombre ?? p.categoria} className="w-full aspect-square object-cover" />
+                    <img src={`${API_URL}${p.foto_url}`} alt={p.nombre ?? p.categoria} className="w-full aspect-square object-contain bg-neutral-100 mix-blend-multiply" />
                     <div className="p-3 space-y-1">
                       <p className="font-medium capitalize">{p.nombre ?? p.categoria}</p>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-neutral-600">
                         {[p.color, ...p.climas, ...p.ocasiones].filter(Boolean).join(" · ")}
                       </p>
                       <button onClick={() => borrar(p.id)} className="text-xs text-red-600">Borrar</button>

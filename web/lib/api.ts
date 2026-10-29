@@ -71,3 +71,12 @@ export async function registrarse(email: string, password: string, nombre: strin
   });
   await iniciarSesion(email, password);
 }
+
+export type Outfit = {
+  id: string;
+  nombre: string | null;
+  climas: string[];
+  ocasiones: string[];
+  creado_en: string;
+  prendas: Prenda[];
+};

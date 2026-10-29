@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
+import outfits
 
 import almacenamiento
 import auth
@@ -11,6 +12,7 @@ from database import engine
 app = FastAPI(title="Wearli API")
 app.include_router(auth.router)
 app.include_router(prendas.router)
+app.include_router(outfits.router)
 
 almacenamiento.CARPETA_MEDIA.mkdir(exist_ok=True)
 app.mount(almacenamiento.URL_MEDIA, StaticFiles(directory=almacenamiento.CARPETA_MEDIA), name="media")
