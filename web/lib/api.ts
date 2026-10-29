@@ -95,3 +95,20 @@ export type Historial = {
   dias: { fecha: string; veces: number }[];
   recientes: Uso[];
 };
+
+export type PrendaConUso = {
+  prenda: Prenda;
+  veces: number;
+  ultima_vez: string | null;
+  dias_sin_usar: number | null; // null = nunca usada
+};
+
+export type Estadisticas = {
+  total_prendas: number;
+  total_outfits: number;
+  dias_registrados: number;
+  nunca_usadas: number;
+  mas_usadas: PrendaConUso[];
+  olvidadas: PrendaConUso[];
+  por_categoria: { categoria: string; prendas: number; usos: number }[];
+};

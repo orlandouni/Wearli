@@ -7,6 +7,7 @@ import { cerrarSesion } from "@/lib/api";
 const ENLACES = [
   { href: "/armario", texto: "Mi armario" },
   { href: "/outfits", texto: "Outfits" },
+    { href: "/estadisticas", texto: "Estadísticas" },
 ];
 
 export default function Navegacion() {
