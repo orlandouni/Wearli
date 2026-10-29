@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Confirmar from "@/components/Confirmar";
 import DetalleUso from "@/components/DetalleUso";
 import FormularioPrenda from "@/components/FormularioPrenda";
 import Navegacion from "@/components/Navegacion";
@@ -15,6 +16,8 @@ export default function PaginaArmario() {
   const [ocasion, setOcasion] = useState("");
   const [cargando, setCargando] = useState(true);
   const [detalle, setDetalle] = useState<Prenda | null>(null);
+  const [editando, setEditando] = useState<Prenda | null>(null);
+  const [porBorrar, setPorBorrar] = useState<Prenda | null>(null);
 
   // Se ejecuta al abrir la página y cada vez que cambia un filtro.
   useEffect(() => {
@@ -39,9 +42,15 @@ export default function PaginaArmario() {
   }, [clima, ocasion, router]);
 
   async function borrar(id: string) {
-    if (!confirm("¿Borrar esta prenda?")) return;
     await api(`/prendas/${id}`, { method: "DELETE" });
     setPrendas((actuales) => actuales.filter((p) => p.id !== id));
+    setPorBorrar(null);
+    setDetalle(null);
+  }
+
+  function alEditar(editada: Prenda) {
+    setPrendas((actuales) => actuales.map((p) => (p.id === editada.id ? editada : p)));
+    setEditando(null);
   }
 
   return (
@@ -50,7 +59,7 @@ export default function PaginaArmario() {
         <Navegacion />
 
         <div className="grid md:grid-cols-[320px_1fr] gap-6 items-start">
-          <FormularioPrenda alCrear={(p) => setPrendas((actuales) => [p, ...actuales])} />
+          <FormularioPrenda alGuardar={(p) => setPrendas((actuales) => [p, ...actuales])} />
 
           <section className="space-y-4">
             <div className="flex gap-2">
@@ -65,18 +74,21 @@ export default function PaginaArmario() {
             ) : (
               <ul className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {prendas.map((p) => (
-                  <li key={p.id} className="bg-white rounded-2xl shadow overflow-hidden">
-                    <button onClick={() => setDetalle(p)} className="block w-full" title="Ver cuándo te la pusiste">
+                  <li key={p.id}>
+                    {/* Toda la tarjeta es un botón: al tocarla se abre la ventana con el calendario, editar y borrar. */}
+                    <button
+                      onClick={() => setDetalle(p)}
+                      className="w-full text-left bg-white rounded-2xl shadow overflow-hidden hover:shadow-md transition-shadow"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`${API_URL}${p.foto_url}`} alt={p.nombre ?? p.categoria} className="w-full aspect-square object-contain bg-neutral-100 mix-blend-multiply" />
+                      <div className="p-3 space-y-1">
+                        <p className="font-medium capitalize">{p.nombre ?? p.categoria}</p>
+                        <p className="text-xs text-neutral-600">
+                          {[p.color, ...p.climas, ...p.ocasiones].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
                     </button>
-                    <div className="p-3 space-y-1">
-                      <p className="font-medium capitalize">{p.nombre ?? p.categoria}</p>
-                      <p className="text-xs text-neutral-600">
-                        {[p.color, ...p.climas, ...p.ocasiones].filter(Boolean).join(" · ")}
-                      </p>
-                      <button onClick={() => borrar(p.id)} className="text-xs text-red-600">Borrar</button>
-                    </div>
                   </li>
                 ))}
               </ul>
@@ -86,10 +98,37 @@ export default function PaginaArmario() {
       </div>
 
       {detalle && (
-        <DetalleUso tipo="prenda" id={detalle.id} titulo={detalle.nombre ?? detalle.categoria} alCerrar={() => setDetalle(null)}>
+        <DetalleUso
+          tipo="prenda"
+          id={detalle.id}
+          titulo={detalle.nombre ?? detalle.categoria}
+          alCerrar={() => setDetalle(null)}
+          alEditar={() => {
+            setEditando(detalle);
+            setDetalle(null);
+          }}
+          alBorrar={() => setPorBorrar(detalle)}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`${API_URL}${detalle.foto_url}`} alt={detalle.categoria} className="w-28 h-28 object-contain mix-blend-multiply" />
         </DetalleUso>
+      )}
+
+      {editando && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setEditando(null)}>
+          <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <FormularioPrenda prenda={editando} alGuardar={alEditar} alCancelar={() => setEditando(null)} />
+          </div>
+        </div>
+      )}
+
+      {porBorrar && (
+        <Confirmar
+          titulo={`¿Borrar ${porBorrar.nombre ?? porBorrar.categoria}?`}
+          mensaje="Se borra la foto y su historial de uso. Si estaba en algún outfit, se quita de él (y si el outfit se queda vacío, también se borra)."
+          alConfirmar={() => borrar(porBorrar.id)}
+          alCancelar={() => setPorBorrar(null)}
+        />
       )}
     </main>
   );

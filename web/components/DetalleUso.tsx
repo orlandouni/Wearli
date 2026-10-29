@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import CalendarioUso from "@/components/CalendarioUso";
+import { IconoBorrar, IconoEditar } from "@/components/Iconos";
 import { api, type Historial } from "@/lib/api";
 import { bonita, diasDesde, hoy } from "@/lib/fechas";
 
@@ -11,10 +12,13 @@ type Props = {
   titulo: string;
   alCerrar: () => void;
   children: React.ReactNode; // la foto de la prenda o la vista del outfit
+  // Opcionales: si no se pasan, no salen los botones (por ejemplo en Estadísticas).
+  alEditar?: () => void;
+  alBorrar?: () => void;
 };
 
 // Ventana con el historial de uso de una prenda o un outfit, y el botón para apuntar que te lo pusiste.
-export default function DetalleUso({ tipo, id, titulo, alCerrar, children }: Props) {
+export default function DetalleUso({ tipo, id, titulo, alCerrar, children, alEditar, alBorrar }: Props) {
   const [historial, setHistorial] = useState<Historial | null>(null);
   const [fecha, setFecha] = useState(hoy());
   const [nota, setNota] = useState("");
@@ -79,9 +83,21 @@ export default function DetalleUso({ tipo, id, titulo, alCerrar, children }: Pro
               )}
             </div>
           </div>
-          <button onClick={alCerrar} className="text-2xl leading-none text-neutral-500 hover:text-neutral-900" aria-label="Cerrar">
-            ×
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {alEditar && (
+              <button onClick={alEditar} className="p-2 rounded-full text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" aria-label="Editar" title="Editar">
+                <IconoEditar />
+              </button>
+            )}
+            {alBorrar && (
+              <button onClick={alBorrar} className="p-2 rounded-full text-red-600 hover:bg-red-50" aria-label="Borrar" title="Borrar">
+                <IconoBorrar />
+              </button>
+            )}
+            <button onClick={alCerrar} className="p-2 text-2xl leading-none text-neutral-500 hover:text-neutral-900" aria-label="Cerrar">
+              ×
+            </button>
+          </div>
         </div>
 
         {historial && <CalendarioUso dias={historial.dias} />}

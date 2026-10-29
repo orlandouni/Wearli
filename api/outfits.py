@@ -61,17 +61,29 @@ def cargar_outfits(conn, usuario_id, outfit_id: UUID | None = None) -> list[Outf
     return [OutfitOut(**o, prendas=prendas_por_outfit.get(o["id"], [])) for o in outfits]
 
 
+def revisar_prendas(conn, ids: list[UUID], usuario_id) -> None:
+    # Todas las prendas tienen que ser del usuario: si no, alguien podría meter prendas ajenas.
+    propias = conn.execute(
+        text("select count(*) from prendas where id = any(:ids) and usuario_id = :usuario_id"),
+        {"ids": ids, "usuario_id": usuario_id},
+    ).scalar_one()
+    if propias != len(ids):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Alguna prenda no existe o no es tuya")
+
+
+def guardar_prendas(conn, outfit_id: UUID, ids: list[UUID]) -> None:
+    # Pasar una lista de diccionarios ejecuta el insert una vez por cada prenda.
+    conn.execute(
+        text("insert into outfit_prendas (outfit_id, prenda_id) values (:outfit_id, :prenda_id)"),
+        [{"outfit_id": outfit_id, "prenda_id": p} for p in ids],
+    )
+
+
 @router.post("", response_model=OutfitOut, status_code=status.HTTP_201_CREATED)
 def crear_outfit(datos: OutfitIn, usuario: Usuario):
     ids = list(set(datos.prenda_ids))
     with engine.begin() as conn:
-        # Todas las prendas tienen que ser del usuario: si no, alguien podría meter prendas ajenas.
-        propias = conn.execute(
-            text("select count(*) from prendas where id = any(:ids) and usuario_id = :usuario_id"),
-            {"ids": ids, "usuario_id": usuario["id"]},
-        ).scalar_one()
-        if propias != len(ids):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Alguna prenda no existe o no es tuya")
+        revisar_prendas(conn, ids, usuario["id"])
 
         outfit_id = conn.execute(
             text(
@@ -86,12 +98,7 @@ def crear_outfit(datos: OutfitIn, usuario: Usuario):
             },
         ).scalar_one()
 
-        # Pasar una lista de diccionarios ejecuta el insert una vez por cada prenda.
-        conn.execute(
-            text("insert into outfit_prendas (outfit_id, prenda_id) values (:outfit_id, :prenda_id)"),
-            [{"outfit_id": outfit_id, "prenda_id": p} for p in ids],
-        )
-
+        guardar_prendas(conn, outfit_id, ids)
         return cargar_outfits(conn, usuario["id"], outfit_id)[0]
 
 
@@ -99,6 +106,34 @@ def crear_outfit(datos: OutfitIn, usuario: Usuario):
 def listar_outfits(usuario: Usuario):
     with engine.connect() as conn:
         return cargar_outfits(conn, usuario["id"])
+
+
+@router.put("/{outfit_id}", response_model=OutfitOut)
+def editar_outfit(outfit_id: UUID, datos: OutfitIn, usuario: Usuario):
+    ids = list(set(datos.prenda_ids))
+    with engine.begin() as conn:
+        revisar_prendas(conn, ids, usuario["id"])
+        editado = conn.execute(
+            text(
+                "update outfits set nombre = :nombre, climas = :climas, ocasiones = :ocasiones "
+                "where id = :id and usuario_id = :usuario_id returning id"
+            ),
+            {
+                "id": outfit_id,
+                "usuario_id": usuario["id"],
+                "nombre": datos.nombre,
+                "climas": limpiar(datos.climas),
+                "ocasiones": limpiar(datos.ocasiones),
+            },
+        ).scalar_one_or_none()
+        if editado is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Outfit no encontrado")
+
+        # Lo más simple para cambiar las prendas: quitar todas y volver a poner las nuevas.
+        # Como todo va en la misma transacción, si algo falla no se pierde nada.
+        conn.execute(text("delete from outfit_prendas where outfit_id = :id"), {"id": outfit_id})
+        guardar_prendas(conn, outfit_id, ids)
+        return cargar_outfits(conn, usuario["id"], outfit_id)[0]
 
 
 @router.delete("/{outfit_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Confirmar from "@/components/Confirmar";
 import DetalleUso from "@/components/DetalleUso";
 import Navegacion from "@/components/Navegacion";
 import VistaOutfit from "@/components/VistaOutfit";
@@ -16,6 +17,8 @@ export default function PaginaOutfits() {
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [detalle, setDetalle] = useState<Outfit | null>(null);
+  const [editando, setEditando] = useState<Outfit | null>(null);
+  const [porBorrar, setPorBorrar] = useState<Outfit | null>(null);
 
   useEffect(() => {
     if (!obtenerToken()) {
@@ -57,8 +60,8 @@ export default function PaginaOutfits() {
     setError(null);
     setGuardando(true);
     try {
-      const outfit = await api<Outfit>("/outfits", {
-        method: "POST",
+      const outfit = await api<Outfit>(editando ? `/outfits/${editando.id}` : "/outfits", {
+        method: editando ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombre: formulario.get("nombre") || null,
@@ -67,8 +70,11 @@ export default function PaginaOutfits() {
           ocasiones: formulario.getAll("ocasiones"),
         }),
       });
-      setOutfits((actuales) => [outfit, ...actuales]);
+      setOutfits((actuales) =>
+        editando ? actuales.map((o) => (o.id === outfit.id ? outfit : o)) : [outfit, ...actuales],
+      );
       setElegidas([]);
+      setEditando(null);
       elemento.reset();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar");
@@ -78,9 +84,24 @@ export default function PaginaOutfits() {
   }
 
   async function borrar(id: string) {
-    if (!confirm("¿Borrar este outfit?")) return;
     await api(`/outfits/${id}`, { method: "DELETE" });
     setOutfits((actuales) => actuales.filter((o) => o.id !== id));
+    if (editando?.id === id) cancelarEdicion();
+    setPorBorrar(null);
+    setDetalle(null);
+  }
+
+  // Editar = cargar el outfit en el mismo armador de arriba.
+  function editar(outfit: Outfit) {
+    setEditando(outfit);
+    setElegidas(outfit.prendas.map((p) => p.id));
+    setError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelarEdicion() {
+    setEditando(null);
+    setElegidas([]);
   }
 
   const seleccion = prendas.filter((p) => elegidas.includes(p.id));
@@ -93,7 +114,7 @@ export default function PaginaOutfits() {
         <section className="grid md:grid-cols-[1fr_280px] gap-6 items-start">
           {/* Selector de prendas por zona */}
           <div className="bg-white rounded-2xl shadow p-4 space-y-4">
-            <h2 className="font-semibold text-lg">Arma tu outfit</h2>
+            <h2 className="font-semibold text-lg">{editando ? `Editando: ${editando.nombre ?? "outfit sin nombre"}` : "Arma tu outfit"}</h2>
             {prendas.length === 0 && (
               <p className="text-neutral-600">Primero sube prendas en Mi armario.</p>
             )}
@@ -109,7 +130,8 @@ export default function PaginaOutfits() {
           </div>
 
           {/* Vista previa + guardar */}
-          <form onSubmit={guardar} className="bg-white rounded-2xl shadow p-4 space-y-3 md:sticky md:top-4">
+          {/* key: al cambiar de outfit, React crea el formulario de nuevo y toma los valores iniciales. */}
+          <form key={editando?.id ?? "nuevo"} onSubmit={guardar} className="bg-white rounded-2xl shadow p-4 space-y-3 md:sticky md:top-4">
             <div className="min-h-72 flex items-start justify-center rounded-xl bg-neutral-100 py-4">
               {seleccion.length > 0 ? (
                 <VistaOutfit prendas={seleccion} />
@@ -117,16 +139,21 @@ export default function PaginaOutfits() {
                 <p className="text-sm text-neutral-500 self-center">Elige prendas para verlas aquí</p>
               )}
             </div>
-            <input name="nombre" placeholder="Nombre del outfit" className="w-full border border-neutral-300 rounded-lg px-3 py-2" />
-            <Casillas nombre="climas" opciones={CLIMAS} />
-            <Casillas nombre="ocasiones" opciones={OCASIONES} />
+            <input name="nombre" placeholder="Nombre del outfit" defaultValue={editando?.nombre ?? ""} className="w-full border border-neutral-300 rounded-lg px-3 py-2" />
+            <Casillas nombre="climas" opciones={CLIMAS} marcadas={editando?.climas} />
+            <Casillas nombre="ocasiones" opciones={OCASIONES} marcadas={editando?.ocasiones} />
             {error && <p className="text-red-600 text-sm">{error}</p>}
             <button
               disabled={guardando || elegidas.length === 0}
               className="w-full bg-neutral-900 text-white rounded-lg py-2 disabled:opacity-40"
             >
-              {guardando ? "Guardando..." : "Guardar outfit"}
+              {guardando ? "Guardando..." : editando ? "Guardar cambios" : "Guardar outfit"}
             </button>
+            {editando && (
+              <button type="button" onClick={cancelarEdicion} className="w-full rounded-lg py-2 text-neutral-700 hover:bg-neutral-100">
+                Cancelar edición
+              </button>
+            )}
           </form>
         </section>
 
@@ -138,17 +165,17 @@ export default function PaginaOutfits() {
           ) : (
             <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {outfits.map((o) => (
-                <li key={o.id} className="bg-white rounded-2xl shadow p-3 space-y-2">
+                <li key={o.id}>
                   <button
                     onClick={() => setDetalle(o)}
-                    className="w-full flex justify-center rounded-xl bg-neutral-100 py-3"
-                    title="Ver cuándo te lo pusiste"
+                    className="w-full text-left bg-white rounded-2xl shadow p-3 space-y-2 hover:shadow-md transition-shadow"
                   >
-                    <VistaOutfit prendas={o.prendas} pequeno />
+                    <div className="flex justify-center rounded-xl bg-neutral-100 py-3">
+                      <VistaOutfit prendas={o.prendas} pequeno />
+                    </div>
+                    <p className="font-medium">{o.nombre ?? "Sin nombre"}</p>
+                    <p className="text-xs text-neutral-600">{[...o.climas, ...o.ocasiones].join(" · ")}</p>
                   </button>
-                  <p className="font-medium">{o.nombre ?? "Sin nombre"}</p>
-                  <p className="text-xs text-neutral-600">{[...o.climas, ...o.ocasiones].join(" · ")}</p>
-                  <button onClick={() => borrar(o.id)} className="text-xs text-red-600">Borrar</button>
                 </li>
               ))}
             </ul>
@@ -157,9 +184,28 @@ export default function PaginaOutfits() {
       </div>
 
       {detalle && (
-        <DetalleUso tipo="outfit" id={detalle.id} titulo={detalle.nombre ?? "Outfit"} alCerrar={() => setDetalle(null)}>
+        <DetalleUso
+          tipo="outfit"
+          id={detalle.id}
+          titulo={detalle.nombre ?? "Outfit"}
+          alCerrar={() => setDetalle(null)}
+          alEditar={() => {
+            editar(detalle);
+            setDetalle(null);
+          }}
+          alBorrar={() => setPorBorrar(detalle)}
+        >
           <VistaOutfit prendas={detalle.prendas} pequeno />
         </DetalleUso>
+      )}
+
+      {porBorrar && (
+        <Confirmar
+          titulo={`¿Borrar ${porBorrar.nombre ?? "este outfit"}?`}
+          mensaje="Las prendas siguen en tu armario. Los días que lo usaste se quedan en el historial de cada prenda."
+          alConfirmar={() => borrar(porBorrar.id)}
+          alCancelar={() => setPorBorrar(null)}
+        />
       )}
     </main>
   );
@@ -198,12 +244,12 @@ function SelectorZona(props: {
   );
 }
 
-function Casillas({ nombre, opciones }: { nombre: string; opciones: string[] }) {
+function Casillas({ nombre, opciones, marcadas }: { nombre: string; opciones: string[]; marcadas?: string[] }) {
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1">
       {opciones.map((o) => (
         <label key={o} className="flex items-center gap-1 text-sm text-neutral-800">
-          <input type="checkbox" name={nombre} value={o} />
+          <input type="checkbox" name={nombre} value={o} defaultChecked={marcadas?.includes(o)} />
           {o}
         </label>
       ))}

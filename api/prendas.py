@@ -47,6 +47,22 @@ def limpiar(valores: list[str]) -> list[str]:
     return resultado
 
 
+async def guardar_foto(foto: UploadFile, usuario_id) -> str:
+    """Revisa tipo y tamaño, guarda la foto y devuelve su ruta."""
+    extension = TIPOS_PERMITIDOS.get(foto.content_type)
+    if extension is None:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "La foto debe ser JPG, PNG o WEBP")
+
+    contenido = await foto.read()
+    if len(contenido) > TAMANO_MAXIMO:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "La foto no puede pasar de 10 MB")
+
+    # Nombre aleatorio: así nadie puede adivinar la URL de la foto de otro usuario.
+    ruta = f"{usuario_id}/{uuid4()}.{extension}"
+    almacenamiento.guardar_archivo(ruta, contenido)
+    return ruta
+
+
 COLUMNAS = "id, nombre, foto_path, categoria, color, climas, ocasiones, estilos, creado_en"
 
 
@@ -61,17 +77,7 @@ async def crear_prenda(
     ocasiones: Annotated[list[str], Form()] = [],
     estilos: Annotated[list[str], Form()] = [],
 ):
-    extension = TIPOS_PERMITIDOS.get(foto.content_type)
-    if extension is None:
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "La foto debe ser JPG, PNG o WEBP")
-
-    contenido = await foto.read()
-    if len(contenido) > TAMANO_MAXIMO:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "La foto no puede pasar de 10 MB")
-
-    # Nombre aleatorio: así nadie puede adivinar la URL de la foto de otro usuario.
-    ruta = f"{usuario['id']}/{uuid4()}.{extension}"
-    almacenamiento.guardar_archivo(ruta, contenido)
+    ruta = await guardar_foto(foto, usuario["id"])
 
     try:
         with engine.begin() as conn:
@@ -128,6 +134,59 @@ def listar_prendas(
     return [a_prenda_out(f) for f in filas]
 
 
+@router.put("/{prenda_id}", response_model=PrendaOut)
+async def editar_prenda(
+    prenda_id: UUID,
+    usuario: Usuario,
+    categoria: Annotated[str, Form()],
+    foto: Annotated[UploadFile | None, File()] = None,
+    nombre: Annotated[str | None, Form()] = None,
+    color: Annotated[str | None, Form()] = None,
+    climas: Annotated[list[str], Form()] = [],
+    ocasiones: Annotated[list[str], Form()] = [],
+    estilos: Annotated[list[str], Form()] = [],
+):
+    # La foto es opcional: si no mandas una nueva, se queda la de antes.
+    # (Un input de archivo vacío llega con filename "", por eso revisamos también eso.)
+    ruta_nueva = await guardar_foto(foto, usuario["id"]) if foto and foto.filename else None
+
+    try:
+        with engine.begin() as conn:
+            ruta_vieja = conn.execute(
+                text("select foto_path from prendas where id = :id and usuario_id = :usuario_id"),
+                {"id": prenda_id, "usuario_id": usuario["id"]},
+            ).scalar_one_or_none()
+            if ruta_vieja is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Prenda no encontrada")
+
+            fila = conn.execute(
+                text(
+                    "update prendas set nombre = :nombre, foto_path = :foto_path, categoria = :categoria, "
+                    "color = :color, climas = :climas, ocasiones = :ocasiones, estilos = :estilos "
+                    f"where id = :id returning {COLUMNAS}"
+                ),
+                {
+                    "id": prenda_id,
+                    "nombre": nombre or None,
+                    "foto_path": ruta_nueva or ruta_vieja,
+                    "categoria": categoria.strip().lower(),
+                    "color": color.strip().lower() if color else None,
+                    "climas": limpiar(climas),
+                    "ocasiones": limpiar(ocasiones),
+                    "estilos": limpiar(estilos),
+                },
+            ).mappings().one()
+    except Exception:
+        if ruta_nueva:
+            almacenamiento.borrar_archivo(ruta_nueva)
+        raise
+
+    # Solo cuando la base de datos ya guardó el cambio borramos la foto vieja.
+    if ruta_nueva:
+        almacenamiento.borrar_archivo(ruta_vieja)
+    return a_prenda_out(fila)
+
+
 @router.delete("/{prenda_id}", status_code=status.HTTP_204_NO_CONTENT)
 def borrar_prenda(prenda_id: UUID, usuario: Usuario):
     with engine.begin() as conn:
@@ -135,6 +194,14 @@ def borrar_prenda(prenda_id: UUID, usuario: Usuario):
             text("delete from prendas where id = :id and usuario_id = :usuario_id returning foto_path"),
             {"id": prenda_id, "usuario_id": usuario["id"]},
         ).scalar_one_or_none()
+        # Los outfits que se quedaron sin ninguna prenda ya no sirven: los borramos también.
+        conn.execute(
+            text(
+                "delete from outfits o where o.usuario_id = :usuario_id "
+                "and not exists (select 1 from outfit_prendas op where op.outfit_id = o.id)"
+            ),
+            {"usuario_id": usuario["id"]},
+        )
 
     # Si no es tuya o no existe, respondemos 404 igual: no revelamos prendas ajenas.
     if ruta is None:
