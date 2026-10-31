@@ -2,9 +2,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
+import perfil
 import outfits
 import usos
 import estadisticas
+import perfil
 
 import almacenamiento
 import auth
@@ -17,6 +19,7 @@ app.include_router(prendas.router)
 app.include_router(outfits.router)
 app.include_router(usos.router)
 app.include_router(estadisticas.router)
+app.include_router(perfil.router)
 
 almacenamiento.CARPETA_MEDIA.mkdir(exist_ok=True)
 app.mount(almacenamiento.URL_MEDIA, StaticFiles(directory=almacenamiento.CARPETA_MEDIA), name="media")

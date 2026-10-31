@@ -8,10 +8,11 @@ type Props = {
   textoBoton?: string;
   alConfirmar: () => Promise<void>;
   alCancelar: () => void;
+  children?: React.ReactNode; // contenido extra, por ejemplo un campo de contraseña
 };
 
 // Ventana para confirmar algo peligroso (como borrar) sin usar el confirm() del navegador.
-export default function Confirmar({ titulo, mensaje, textoBoton = "Borrar", alConfirmar, alCancelar }: Props) {
+export default function Confirmar({ titulo, mensaje, textoBoton = "Borrar", alConfirmar, alCancelar, children }: Props) {
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +47,7 @@ export default function Confirmar({ titulo, mensaje, textoBoton = "Borrar", alCo
       >
         <h2 id="confirmar-titulo" className="text-lg font-semibold">{titulo}</h2>
         <p className="text-neutral-700">{mensaje}</p>
+        {children}
         {error && <p className="text-red-600 text-sm">{error}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={alCancelar} className="px-4 py-2 rounded-lg text-neutral-700 hover:bg-neutral-100">

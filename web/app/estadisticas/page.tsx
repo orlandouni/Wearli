@@ -85,7 +85,7 @@ export default function PaginaEstadisticas() {
 
           <section className="bg-white rounded-2xl shadow p-4 space-y-3">
             <h2 className="font-semibold text-lg">Olvidadas</h2>
-            <p className="text-sm text-neutral-600">Nunca usadas o más de 2 semanas sin ponértelas.</p>
+            <p className="text-sm text-neutral-600">Nunca usadas o {datos.dias_olvidada} días o más sin ponértelas.</p>
             {datos.olvidadas.length === 0 ? (
               <p className="text-neutral-600 text-sm">Ninguna. Estás usando todo tu armario.</p>
             ) : (

@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 
 # En desarrollo las fotos se guardan en api/media/ y FastAPI las sirve en /media.
 # Cuando publiquemos, solo cambiará este archivo para usar Supabase Storage.
@@ -18,3 +19,7 @@ def borrar_archivo(ruta: str) -> None:
 
 def url_publica(ruta: str) -> str:
     return f"{URL_MEDIA}/{ruta}"
+
+def borrar_carpeta(carpeta: str) -> None:
+    """Borra una carpeta entera (todas las fotos de un usuario al borrar su cuenta)."""
+    shutil.rmtree(CARPETA_MEDIA / carpeta, ignore_errors=True)

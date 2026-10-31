@@ -13,8 +13,6 @@ router = APIRouter(tags=["estadisticas"])
 
 Usuario = Annotated[dict, Depends(usuario_actual)]
 
-# A partir de cuántos días sin ponértela una prenda cuenta como "olvidada".
-DIAS_OLVIDADA = 14
 
 
 class PrendaConUso(BaseModel):
@@ -38,6 +36,7 @@ class Estadisticas(BaseModel):
     mas_usadas: list[PrendaConUso]
     olvidadas: list[PrendaConUso]
     por_categoria: list[Categoria]
+    dias_olvidada: int  # lo eliges en tu perfil (por defecto 14)
 
 
 @router.get("/estadisticas", response_model=Estadisticas)
@@ -59,6 +58,11 @@ def estadisticas(usuario: Usuario):
             ),
             {"usuario_id": usuario["id"]},
         ).mappings().all()
+
+        # A partir de cuántos días sin ponértela una prenda cuenta como "olvidada": lo eliges en tu perfil.
+        dias_olvidada = conn.execute(
+            text("select dias_olvidada from usuarios where id = :usuario_id"), {"usuario_id": usuario["id"]}
+        ).scalar_one()
 
         total_outfits, dias_registrados = conn.execute(
             text(
@@ -85,10 +89,10 @@ def estadisticas(usuario: Usuario):
     mas_usadas = sorted(usadas, key=lambda p: (-p.veces, -(p.ultima_vez.toordinal())))[:5]
 
     # Olvidadas: primero las que nunca usaste (de la más antigua en tu armario),
-    # luego las que llevas más de DIAS_OLVIDADA días sin ponerte.
+    # luego las que llevas dias_olvidada días o más sin ponerte.
     nunca = sorted([p for p in prendas if p.veces == 0], key=lambda p: p.prenda.creado_en)
     hace_tiempo = sorted(
-        [p for p in usadas if p.dias_sin_usar >= DIAS_OLVIDADA], key=lambda p: p.ultima_vez
+        [p for p in usadas if p.dias_sin_usar >= dias_olvidada], key=lambda p: p.ultima_vez
     )
     olvidadas = (nunca + hace_tiempo)[:8]
 
@@ -106,4 +110,5 @@ def estadisticas(usuario: Usuario):
         mas_usadas=mas_usadas,
         olvidadas=olvidadas,
         por_categoria=sorted(categorias.values(), key=lambda c: -c.usos),
+        dias_olvidada=dias_olvidada,
     )

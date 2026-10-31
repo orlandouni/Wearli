@@ -111,4 +111,14 @@ export type Estadisticas = {
   mas_usadas: PrendaConUso[];
   olvidadas: PrendaConUso[];
   por_categoria: { categoria: string; prendas: number; usos: number }[];
+  dias_olvidada: number;
+};
+
+export type Perfil = {
+  id: string;
+  email: string;
+  nombre: string | null;
+  foto_url: string | null;
+  dias_olvidada: number;
+  creado_en: string;
 };
