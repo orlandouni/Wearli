@@ -13,7 +13,7 @@ import auth
 import prendas
 from database import engine
 
-app = FastAPI(title="Wearli API")
+app = FastAPI(title="Armari API")
 app.include_router(auth.router)
 app.include_router(prendas.router)
 app.include_router(outfits.router)

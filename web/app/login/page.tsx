@@ -31,7 +31,7 @@ export default function PaginaLogin() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-neutral-50 p-4">
       <form onSubmit={enviar} className="w-full max-w-sm bg-white rounded-2xl shadow p-6 space-y-4">
-        <h1 className="text-2xl font-bold">Wearli</h1>
+        <h1 className="text-2xl font-bold">Armari</h1>
         <p className="text-neutral-500">{modo === "login" ? "Inicia sesión" : "Crea tu cuenta"}</p>
 
         {modo === "registro" && (

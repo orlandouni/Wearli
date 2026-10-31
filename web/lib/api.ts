@@ -2,7 +2,7 @@
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
-const CLAVE_TOKEN = "wearli_token";
+const CLAVE_TOKEN = "armari_token";
 
 export type Prenda = {
   id: string;

@@ -90,7 +90,7 @@ export default function PaginaPerfil() {
           <div className="space-y-1">
             <h1 className="text-xl font-semibold">{perfil.nombre ?? "Sin nombre"}</h1>
             <p className="text-neutral-600 text-sm">{perfil.email}</p>
-            <p className="text-neutral-500 text-xs">En Wearli desde el {bonita(perfil.creado_en.slice(0, 10))}</p>
+            <p className="text-neutral-500 text-xs">En Armari desde el {bonita(perfil.creado_en.slice(0, 10))}</p>
             <div className="flex gap-3 text-sm pt-1">
               {/* El <input type="file"> va escondido dentro del <label>: al pulsar el texto se abre el selector. */}
               <label className="underline cursor-pointer">

@@ -1,4 +1,4 @@
--- Wearli: esquema inicial (MVP)
+-- Armari: esquema inicial (MVP)
 -- Pegar en Supabase > SQL Editor > New query > Run
 
 create extension if not exists pgcrypto;

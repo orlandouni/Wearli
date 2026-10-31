@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Wearli",
+  title: "Armari",
   description: "Tu armario digital",
 };
 

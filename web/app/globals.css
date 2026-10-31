@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* De momento Wearli solo tiene tema claro. Sin esto, si Windows está en modo oscuro
+/* De momento Armari solo tiene tema claro. Sin esto, si Windows está en modo oscuro
    el texto se pone casi blanco sobre las tarjetas blancas y no se lee. */
 :root {
   color-scheme: light;
