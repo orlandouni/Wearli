@@ -3,10 +3,12 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy import text
 
 import almacenamiento
+import fondo
 from auth import usuario_actual
 from database import engine
 
@@ -47,8 +49,8 @@ def limpiar(valores: list[str]) -> list[str]:
     return resultado
 
 
-async def guardar_foto(foto: UploadFile, usuario_id) -> str:
-    """Revisa tipo y tamaño, guarda la foto y devuelve su ruta."""
+async def guardar_foto(foto: UploadFile, usuario_id, sin_fondo: bool = False) -> str:
+    """Revisa tipo y tamaño, guarda la foto (sin fondo si se pide) y devuelve su ruta."""
     extension = TIPOS_PERMITIDOS.get(foto.content_type)
     if extension is None:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "La foto debe ser JPG, PNG o WEBP")
@@ -56,6 +58,22 @@ async def guardar_foto(foto: UploadFile, usuario_id) -> str:
     contenido = await foto.read()
     if len(contenido) > TAMANO_MAXIMO:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "La foto no puede pasar de 10 MB")
+
+    return await guardar_contenido(contenido, extension, usuario_id, sin_fondo)
+
+
+async def guardar_contenido(contenido: bytes, extension: str, usuario_id, sin_fondo: bool) -> str:
+    if sin_fondo:
+        try:
+            # La IA tarda unos segundos. run_in_threadpool la corre en otro hilo
+            # para que la API pueda seguir atendiendo otras peticiones mientras tanto.
+            contenido = await run_in_threadpool(fondo.quitar_fondo, contenido)
+        except Exception:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "No se pudo quitar el fondo de esta foto. Prueba con otra o desmarca la opción.",
+            )
+        extension = "png"  # PNG guarda la transparencia; JPG no puede
 
     # Nombre aleatorio: así nadie puede adivinar la URL de la foto de otro usuario.
     ruta = f"{usuario_id}/{uuid4()}.{extension}"
@@ -76,8 +94,9 @@ async def crear_prenda(
     climas: Annotated[list[str], Form()] = [],
     ocasiones: Annotated[list[str], Form()] = [],
     estilos: Annotated[list[str], Form()] = [],
+    quitar_fondo: Annotated[bool, Form()] = False,
 ):
-    ruta = await guardar_foto(foto, usuario["id"])
+    ruta = await guardar_foto(foto, usuario["id"], quitar_fondo)
 
     try:
         with engine.begin() as conn:
@@ -145,20 +164,29 @@ async def editar_prenda(
     climas: Annotated[list[str], Form()] = [],
     ocasiones: Annotated[list[str], Form()] = [],
     estilos: Annotated[list[str], Form()] = [],
+    quitar_fondo: Annotated[bool, Form()] = False,
 ):
+    with engine.connect() as conn:
+        ruta_vieja = conn.execute(
+            text("select foto_path from prendas where id = :id and usuario_id = :usuario_id"),
+            {"id": prenda_id, "usuario_id": usuario["id"]},
+        ).scalar_one_or_none()
+    if ruta_vieja is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Prenda no encontrada")
+
     # La foto es opcional: si no mandas una nueva, se queda la de antes.
     # (Un input de archivo vacío llega con filename "", por eso revisamos también eso.)
-    ruta_nueva = await guardar_foto(foto, usuario["id"]) if foto and foto.filename else None
+    # Si no hay foto nueva pero pides quitar el fondo, se lo quitamos a la foto que ya tenía.
+    if foto and foto.filename:
+        ruta_nueva = await guardar_foto(foto, usuario["id"], quitar_fondo)
+    elif quitar_fondo:
+        original = almacenamiento.leer_archivo(ruta_vieja)
+        ruta_nueva = await guardar_contenido(original, "png", usuario["id"], sin_fondo=True)
+    else:
+        ruta_nueva = None
 
     try:
         with engine.begin() as conn:
-            ruta_vieja = conn.execute(
-                text("select foto_path from prendas where id = :id and usuario_id = :usuario_id"),
-                {"id": prenda_id, "usuario_id": usuario["id"]},
-            ).scalar_one_or_none()
-            if ruta_vieja is None:
-                raise HTTPException(status.HTTP_404_NOT_FOUND, "Prenda no encontrada")
-
             fila = conn.execute(
                 text(
                     "update prendas set nombre = :nombre, foto_path = :foto_path, categoria = :categoria, "

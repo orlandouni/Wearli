@@ -13,27 +13,29 @@ type Props = {
 
 export default function FormularioPrenda({ alGuardar, prenda, alCancelar }: Props) {
   const [error, setError] = useState<string | null>(null);
-  const [cargando, setCargando] = useState(false);
+  const [cargando, setCargando] = useState<string | null>(null); // texto del botón mientras trabaja
   const editando = prenda !== undefined;
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formulario = e.currentTarget;
+    // FormData lee todos los campos del formulario por su "name", incluida la foto
+    // y cada checkbox marcado (varios "climas" = una lista en FastAPI).
+    const datos = new FormData(formulario);
     setError(null);
-    setCargando(true);
+    // Quitar el fondo tarda unos segundos: avisamos para que no parezca que se colgó.
+    setCargando(datos.get("quitar_fondo") ? "Quitando fondo..." : "Guardando...");
     try {
-      // FormData lee todos los campos del formulario por su "name", incluida la foto
-      // y cada checkbox marcado (varios "climas" = una lista en FastAPI).
       const guardada = await api<Prenda>(editando ? `/prendas/${prenda.id}` : "/prendas", {
         method: editando ? "PUT" : "POST",
-        body: new FormData(formulario),
+        body: datos,
       });
       alGuardar(guardada);
       if (!editando) formulario.reset();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar la prenda");
     } finally {
-      setCargando(false);
+      setCargando(null);
     }
   }
 
@@ -58,6 +60,12 @@ export default function FormularioPrenda({ alGuardar, prenda, alCancelar }: Prop
 
       <input name="nombre" placeholder="Nombre (opcional)" defaultValue={prenda?.nombre ?? ""} className="w-full border border-neutral-300 rounded-lg px-2 py-2" />
 
+      <label className="flex items-center gap-2 text-sm">
+        {/* Si no se marca, el campo no se manda y FastAPI usa False. */}
+        <input type="checkbox" name="quitar_fondo" value="true" defaultChecked={!editando} />
+        {editando ? "Quitar fondo (a la foto nueva o, si no eliges, a la actual)" : "Quitar fondo con IA"}
+      </label>
+
       <Casillas titulo="Clima" nombre="climas" opciones={CLIMAS} marcadas={prenda?.climas} />
       <Casillas titulo="Ocasión" nombre="ocasiones" opciones={OCASIONES} marcadas={prenda?.ocasiones} />
 
@@ -69,8 +77,8 @@ export default function FormularioPrenda({ alGuardar, prenda, alCancelar }: Prop
             Cancelar
           </button>
         )}
-        <button disabled={cargando} className="flex-1 bg-neutral-900 text-white rounded-lg py-2 disabled:opacity-50">
-          {cargando ? "Guardando..." : editando ? "Guardar cambios" : "Guardar prenda"}
+        <button disabled={cargando !== null} className="flex-1 bg-neutral-900 text-white rounded-lg py-2 disabled:opacity-50">
+          {cargando ?? (editando ? "Guardar cambios" : "Guardar prenda")}
         </button>
       </div>
     </form>

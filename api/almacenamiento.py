@@ -23,3 +23,6 @@ def url_publica(ruta: str) -> str:
 def borrar_carpeta(carpeta: str) -> None:
     """Borra una carpeta entera (todas las fotos de un usuario al borrar su cuenta)."""
     shutil.rmtree(CARPETA_MEDIA / carpeta, ignore_errors=True)
+
+def leer_archivo(ruta: str) -> bytes:
+    return (CARPETA_MEDIA / ruta).read_bytes()
